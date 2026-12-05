@@ -1,32 +1,38 @@
 import { Metadata } from "next"
 
-import FeaturedProducts from "@modules/home/components/featured-products"
-import Hero from "@modules/home/components/hero"
-import { listCollections } from "@lib/data/collections"
-import { getRegion, listRegions } from "@lib/data/regions"
+import { getDictionary } from "@lib/i18n"
+import { getMarketplaceLocale } from "@lib/i18n/server"
+import {
+  listMarketplaceCategories,
+  MarketplaceCategory,
+  MarketplaceProduct,
+  searchMarketplaceProducts,
+} from "@lib/data/marketplace"
+import { listRegions } from "@lib/data/regions"
 import { toJsonLd } from "@lib/util/product-structured-data"
 import { getSiteOrigin, listCountryCodes, STORE_NAME } from "@lib/util/site"
-import { buildRegionsReturnPolicies } from "@lib/util/store-policies"
-
-export const dynamic = "force-static"
-export const revalidate = 60
+import MarketplaceHome from "@modules/home/templates/marketplace-home"
 
 export async function generateMetadata(props: {
   params: Promise<{ countryCode: string }>
 }): Promise<Metadata> {
   const { countryCode } = await props.params
-  const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
+  const [origin, regions, locale] = await Promise.all([
+    getSiteOrigin(),
+    listRegions(),
+    getMarketplaceLocale(),
+  ])
+  const t = getDictionary(locale)
 
   return {
-    title: "Medusa Next.js Starter Template",
-    description:
-      "A performant frontend ecommerce starter template with Next.js 16 and Medusa.",
+    title: `${STORE_NAME} — ${t.brand.tagline}`,
+    description: t.home.heroSubtitle,
     alternates: {
       canonical: `${origin}/${countryCode}`,
       languages: {
         ...Object.fromEntries(
           listCountryCodes(regions).map((code) => [
-            `en-${code.toUpperCase()}`,
+            `uz-${code.toUpperCase()}`,
             `${origin}/${code}`,
           ])
         ),
@@ -39,33 +45,27 @@ export async function generateMetadata(props: {
 export default async function Home(props: {
   params: Promise<{ countryCode: string }>
 }) {
-  const params = await props.params
+  const { countryCode } = await props.params
+  const locale = await getMarketplaceLocale()
 
-  const { countryCode } = params
+  let popularProducts: MarketplaceProduct[] = []
+  let categories: MarketplaceCategory[] = []
+  let backendUnavailable = false
 
-  const region = await getRegion(countryCode)
-
-  const { collections } = await listCollections({
-    fields: "id, handle, title",
-  })
-
-  if (!collections || !region) {
-    return null
+  try {
+    const [searchRes, cats] = await Promise.all([
+      searchMarketplaceProducts({ limit: 8, locale }),
+      listMarketplaceCategories(),
+    ])
+    popularProducts = searchRes.products
+    categories = cats
+  } catch {
+    backendUnavailable = true
   }
 
-  const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
+  const origin = await getSiteOrigin()
   const homeUrl = `${origin}/${countryCode}`
-  const returnPolicies = buildRegionsReturnPolicies(regions)
   const structuredData = [
-    {
-      "@context": "https://schema.org",
-      "@type": "Organization",
-      name: STORE_NAME,
-      url: origin,
-      ...(returnPolicies.length
-        ? { hasMerchantReturnPolicy: returnPolicies }
-        : {}),
-    },
     {
       "@context": "https://schema.org",
       "@type": "WebSite",
@@ -88,12 +88,11 @@ export default async function Home(props: {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: toJsonLd(structuredData) }}
       />
-      <Hero />
-      <div className="py-12">
-        <ul className="flex flex-col gap-x-6">
-          <FeaturedProducts collections={collections} region={region} />
-        </ul>
-      </div>
+      <MarketplaceHome
+        popularProducts={popularProducts}
+        categories={categories}
+        backendUnavailable={backendUnavailable}
+      />
     </>
   )
 }

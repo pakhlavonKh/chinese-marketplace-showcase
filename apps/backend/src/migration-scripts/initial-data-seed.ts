@@ -89,6 +89,10 @@ export default async function initial_data_seed({
               currency_code: "usd",
               is_default: false,
             },
+            {
+              currency_code: "uzs",
+              is_default: false,
+            },
           ],
           default_sales_channel_id: defaultSalesChannel.id,
         },
@@ -107,15 +111,23 @@ export default async function initial_data_seed({
           payment_providers: ["pp_system_default"],
           metadata: DEFAULT_REGION_STORE_POLICIES,
         },
+        {
+          name: "Uzbekistan",
+          currency_code: "uzs",
+          countries: ["uz"],
+          payment_providers: ["pp_system_default"],
+          automatic_taxes: false,
+        },
       ],
     },
   });
   const region = regionResult[0];
+  const uzRegion = regionResult[1];
   logger.info("Finished seeding regions.");
 
   logger.info("Seeding tax regions...");
   await createTaxRegionsWorkflow(container).run({
-    input: countries.map((country_code) => ({
+    input: [...countries, "uz"].map((country_code) => ({
       country_code,
       provider_id: "tp_system",
     })),
@@ -193,6 +205,10 @@ export default async function initial_data_seed({
             country_code: "it",
             type: "country",
           },
+          {
+            country_code: "uz",
+            type: "country",
+          },
         ],
       },
     ],
@@ -230,8 +246,16 @@ export default async function initial_data_seed({
             amount: 10,
           },
           {
+            currency_code: "uzs",
+            amount: 0,
+          },
+          {
             region_id: region.id,
             amount: 10,
+          },
+          {
+            region_id: uzRegion.id,
+            amount: 0,
           },
         ],
         rules: [
@@ -268,8 +292,16 @@ export default async function initial_data_seed({
             amount: 10,
           },
           {
+            currency_code: "uzs",
+            amount: Number("35000"),
+          },
+          {
             region_id: region.id,
             amount: 10,
+          },
+          {
+            region_id: uzRegion.id,
+            amount: Number("35000"),
           },
         ],
         rules: [

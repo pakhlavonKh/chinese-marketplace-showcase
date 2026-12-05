@@ -1,72 +1,88 @@
 import { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { Suspense } from "react"
 
-import { listProducts } from "@lib/data/products"
-import { getRegion } from "@lib/data/regions"
-import ProductPreview from "@modules/products/components/product-preview"
-import SearchForm from "@modules/search/components/search-form"
-
-const RESULT_LIMIT = 24
+import { getDictionary } from "@lib/i18n"
+import { getMarketplaceLocale } from "@lib/i18n/server"
+import {
+  listMarketplaceCategories,
+  MarketplaceCategory,
+  MarketplaceProduct,
+  MarketplaceSortOption,
+  searchMarketplaceProducts,
+} from "@lib/data/marketplace"
+import CatalogTemplate from "@modules/marketplace/templates/catalog-template"
 
 type Props = {
-  params: Promise<{ countryCode: string }>
-  searchParams: Promise<{ q?: string | string[] }>
+  searchParams: Promise<{
+    q?: string | string[]
+    category?: string
+    source?: string
+    sort?: MarketplaceSortOption
+  }>
 }
 
-const getQuery = (q?: string | string[]) =>
-  (Array.isArray(q) ? q[0] : q)?.trim().slice(0, 200) ?? ""
+const getParam = (value?: string | string[]) =>
+  (Array.isArray(value) ? value[0] : value)?.trim().slice(0, 200) ?? ""
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const query = getQuery((await props.searchParams).q)
+  const sp = await props.searchParams
+  const query = getParam(sp.q)
+  const locale = await getMarketplaceLocale()
+  const t = getDictionary(locale)
+
   return {
-    title: query ? `Search results for "${query}"` : "Search",
+    title: query ? `${t.catalog.searchResultsFor} "${query}"` : t.catalog.searchTitle,
     robots: { index: false, follow: true },
   }
 }
 
 export default async function SearchPage(props: Props) {
-  const { countryCode } = await props.params
-  const query = getQuery((await props.searchParams).q)
+  const sp = await props.searchParams
+  const locale = await getMarketplaceLocale()
 
-  const region = await getRegion(countryCode)
-  if (!region) {
-    notFound()
+  const q = getParam(sp.q)
+  const category = sp.category || "all"
+  const source = sp.source || "all"
+  const sort = sp.sort || "relevance"
+
+  let initialProducts: MarketplaceProduct[] = []
+  let initialTotal = 0
+  let initialCategories: MarketplaceCategory[] = []
+  let initialError: string | null = null
+
+  try {
+    const [searchRes, cats] = await Promise.all([
+      searchMarketplaceProducts({
+        q,
+        category,
+        source,
+        sort,
+        locale,
+        limit: 40,
+      }),
+      listMarketplaceCategories(),
+    ])
+    initialProducts = searchRes.products
+    initialTotal = searchRes.total
+    initialCategories = cats
+  } catch (err) {
+    initialError =
+      err instanceof Error ? err.message : "Marketplace API unavailable"
   }
 
-  const { response } = query
-    ? await listProducts({
-        countryCode,
-        queryParams: { q: query, limit: RESULT_LIMIT },
-      })
-    : { response: { products: [], count: 0 } }
-
   return (
-    <div className="content-container py-6" data-testid="search-container">
-      <h1 className="text-2xl-semi mb-6">
-        {query ? `Search results for "${query}"` : "Search"}
-      </h1>
-      <SearchForm countryCode={countryCode} defaultValue={query} className="mb-8 max-w-xl" />
-      {query && (
-        <p className="text-small-regular text-ui-fg-subtle mb-6">
-          {response.count} {response.count === 1 ? "product" : "products"} found
-        </p>
-      )}
-      {query && response.products.length === 0 ? (
-        <p className="text-ui-fg-subtle">
-          No products match your search. Try a different keyword.
-        </p>
-      ) : (
-        <ul
-          className="grid grid-cols-2 w-full small:grid-cols-3 medium:grid-cols-4 gap-x-6 gap-y-8"
-          data-testid="search-results"
-        >
-          {response.products.map((product) => (
-            <li key={product.id}>
-              <ProductPreview product={product} region={region} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <Suspense fallback={<div className="content-container py-12" />}>
+      <CatalogTemplate
+        key={`${q}|${category}|${source}|${sort}`}
+        initialProducts={initialProducts}
+        initialTotal={initialTotal}
+        initialCategories={initialCategories}
+        initialQuery={q}
+        initialCategory={category}
+        initialSource={source}
+        initialSort={sort}
+        initialError={initialError}
+      />
+    </Suspense>
   )
 }

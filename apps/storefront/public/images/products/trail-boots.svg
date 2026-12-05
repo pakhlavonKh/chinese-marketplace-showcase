@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" fill="none">
+  <rect width="800" height="800" fill="#F5F6FA"/>
+  <ellipse cx="400" cy="610" rx="235" ry="26" fill="#CBD5E1" opacity="0.55"/>
+  <!-- Sole -->
+  <path d="M168 545 C168 575, 220 592, 345 592 L580 592 C622 592, 646 568, 636 534 L592 520 L195 524 Z" fill="#1E293B"/>
+  <path d="M172 562 L212 586 L252 568 L292 588 L332 568 L372 588 L412 568 L452 588 L492 568 L532 588 L572 568 L615 582" stroke="#475569" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Midsole -->
+  <path d="M180 518 C220 532, 360 532, 624 522 L614 494 L198 494 Z" fill="#64748B"/>
+  <!-- Boot Upper -->
+  <path d="M202 496 L232 308 C236 286, 258 272, 286 276 L378 292 C398 296, 412 316, 424 344 L468 416 C495 430, 565 446, 616 468 C632 476, 634 498, 612 504 Z" fill="#3F4E42"/>
+  <!-- Collar & Tongue -->
+  <path d="M236 298 C252 256, 315 248, 365 272 L386 324 L250 324 Z" fill="#1F2937"/>
+  <!-- Mudguard Overlay -->
+  <path d="M196 498 C230 472, 320 468, 430 482 L618 486 C630 492, 628 510, 608 512 L198 512 Z" fill="#29352C"/>
+  <!-- Lace hooks & Laces -->
+  <g stroke="#CBD5E1" stroke-width="7" stroke-linecap="round">
+    <line x1="378" y1="326" x2="418" y2="338"/>
+    <line x1="396" y1="356" x2="438" y2="368"/>
+    <line x1="414" y1="386" x2="456" y2="398"/>
+    <line x1="432" y1="416" x2="478" y2="428"/>
+  </g>
+  <circle cx="378" cy="326" r="6" fill="#4F46E5"/>
+  <circle cx="396" cy="356" r="6" fill="#4F46E5"/>
+  <circle cx="414" cy="386" r="6" fill="#4F46E5"/>
+  <circle cx="432" cy="416" r="6" fill="#4F46E5"/>
+  <!-- Waterproof Membrane Badge -->
+  <rect x="255" y="405" width="76" height="24" rx="12" fill="#4F46E5" opacity="0.9"/>
+  <text x="293" y="421" text-anchor="middle" fill="#FFFFFF" font-family="Arial, sans-serif" font-size="11" font-weight="bold">WP-TECH</text>
+</svg>

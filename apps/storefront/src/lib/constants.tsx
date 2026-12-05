@@ -26,7 +26,7 @@ export const paymentInfoMap: Record<
     icon: <PayPal />,
   },
   pp_system_default: {
-    title: "Manual Payment",
+    title: "Demo Payment (Simulated — No Real Charge)",
     icon: <CreditCard />,
   },
   // Add more payment providers here
@@ -105,6 +105,7 @@ export const isManual = (providerId?: string) => {
 
 // Add currencies that don't need to be divided by 100
 export const noDivisionCurrencies = [
+  "uzs",
   "krw",
   "jpy",
   "vnd",

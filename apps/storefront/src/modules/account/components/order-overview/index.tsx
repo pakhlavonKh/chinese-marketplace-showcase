@@ -1,19 +1,21 @@
 "use client"
 
-import { Button } from "@modules/common/components/ui"
-
-import OrderCard from "../order-card"
-import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import { useMarketplaceLocale } from "@lib/i18n/context"
 import { HttpTypes } from "@medusajs/types"
+import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import { Button } from "@modules/common/components/ui"
+import OrderCard from "../order-card"
 
 const OrderOverview = ({ orders }: { orders: HttpTypes.StoreOrder[] }) => {
+  const { t } = useMarketplaceLocale()
+
   if (orders?.length) {
     return (
-      <div className="flex flex-col gap-y-8 w-full">
+      <div className="flex flex-col gap-y-6 w-full">
         {orders.map((o) => (
           <div
             key={o.id}
-            className="border-b border-gray-200 pb-6 last:pb-0 last:border-none"
+            className="rounded-2xl border border-slate-200 bg-white p-5"
           >
             <OrderCard order={o} />
           </div>
@@ -24,17 +26,19 @@ const OrderOverview = ({ orders }: { orders: HttpTypes.StoreOrder[] }) => {
 
   return (
     <div
-      className="w-full flex flex-col items-center gap-y-4"
+      className="w-full rounded-2xl border border-slate-200 bg-white p-10 flex flex-col items-center text-center gap-y-3"
       data-testid="no-orders-container"
     >
-      <h2 className="text-large-semi">Nothing to see here</h2>
-      <p className="text-base-regular">
-        You don&apos;t have any orders yet, let us change that {":)"}
+      <h2 className="text-lg font-bold text-slate-900">
+        {t.orders.noOrdersTitle}
+      </h2>
+      <p className="text-sm text-slate-600 max-w-md">
+        {t.orders.noOrdersSubtitle}
       </p>
-      <div className="mt-4">
-        <LocalizedClientLink href="/" passHref>
+      <div className="mt-2">
+        <LocalizedClientLink href="/store" passHref>
           <Button data-testid="continue-shopping-button">
-            Continue shopping
+            {t.cart.exploreProducts}
           </Button>
         </LocalizedClientLink>
       </div>

@@ -2,7 +2,9 @@
 import { RadioGroup } from "@headlessui/react"
 import { getPaymentInfo, isStripeLike } from "@lib/constants"
 import { initiatePaymentSession } from "@lib/data/cart"
+import { useMarketplaceLocale } from "@lib/i18n/context"
 import { CheckCircleSolid, CreditCard } from "@medusajs/icons"
+import { HttpTypes } from "@medusajs/types"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import PaymentContainer, {
   StripePaymentContainer,
@@ -15,9 +17,8 @@ import {
   Text,
   clx,
 } from "@modules/common/components/ui"
-import { HttpTypes } from "@medusajs/types"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useState } from "react"
 
 const Payment = ({
   cart,
@@ -26,6 +27,7 @@ const Payment = ({
   cart: HttpTypes.StoreCart
   availablePaymentMethods: { id: string }[]
 }) => {
+  const { t } = useMarketplaceLocale()
   const activeSession = cart.payment_collection?.payment_sessions?.find(
     (paymentSession) => paymentSession.status === "pending"
   )
@@ -34,7 +36,9 @@ const Payment = ({
   const [error, setError] = useState<string | null>(null)
   const [paymentComplete, setPaymentComplete] = useState(false)
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(
-    activeSession?.provider_id ?? ""
+    activeSession?.provider_id ??
+      availablePaymentMethods?.[0]?.id ??
+      "pp_system_default"
   )
 
   const searchParams = useSearchParams()
@@ -54,23 +58,27 @@ const Payment = ({
   }
 
   const paidByGiftcard = !!(
-    (cart as unknown as Record<string, unknown>)?.gift_cards && ((cart as unknown as Record<string, unknown>)?.gift_cards as unknown[])?.length > 0 && cart?.total === 0
+    (cart as unknown as Record<string, unknown>)?.gift_cards &&
+    ((cart as unknown as Record<string, unknown>)?.gift_cards as unknown[])
+      ?.length > 0 &&
+    cart?.total === 0
   )
 
   const paymentReady =
-    (activeSession && (cart?.shipping_methods?.length ?? 0) !== 0) || paidByGiftcard
+    (activeSession && (cart?.shipping_methods?.length ?? 0) !== 0) ||
+    paidByGiftcard
 
   const createQueryString = useCallback(
     (name: string, value: string) => {
       const params = new URLSearchParams(searchParams)
       params.set(name, value)
-
       return params.toString()
     },
     [searchParams]
   )
 
   const handleEdit = () => {
+    setError(null)
     router.push(pathname + "?" + createQueryString("step", "payment"), {
       scroll: false,
     })
@@ -106,79 +114,77 @@ const Payment = ({
     }
   }
 
-  useEffect(() => {
-    setError(null)
-  }, [isOpen])
+  // Showcase keeps payment strictly simulated (preferring pp_system_default)
+  const demoMethods = availablePaymentMethods.filter(
+    (m) => m.id === "pp_system_default"
+  )
+  const methodsToShow = demoMethods.length
+    ? demoMethods
+    : availablePaymentMethods
 
   return (
-    <div className="bg-white">
+    <div className="rounded-2xl border border-slate-200 bg-white p-6">
       <div className="flex flex-row items-center justify-between mb-6">
         <Heading
           level="h2"
           className={clx(
-            "flex flex-row text-3xl-regular gap-x-2 items-baseline",
+            "flex flex-row text-xl sm:text-2xl font-bold text-slate-900 gap-x-2 items-center",
             {
               "opacity-50 pointer-events-none select-none":
                 !isOpen && !paymentReady,
             }
           )}
         >
-          Payment
-          {!isOpen && paymentReady && <CheckCircleSolid />}
+          {t.checkout.paymentTitle}
+          {!isOpen && paymentReady && (
+            <CheckCircleSolid className="text-indigo-600" />
+          )}
         </Heading>
         {!isOpen && paymentReady && (
           <Text>
             <button
               onClick={handleEdit}
-              className="text-ui-fg-interactive hover:text-ui-fg-interactive-hover"
+              className="text-sm font-medium text-indigo-600 hover:text-indigo-800"
               data-testid="edit-payment-button"
             >
-              Edit
+              {t.checkout.edit}
             </button>
           </Text>
         )}
       </div>
+
       <div>
         <div className={isOpen ? "block" : "hidden"}>
-          {!paidByGiftcard && availablePaymentMethods?.length && (
-            <>
-              <RadioGroup
-                value={selectedPaymentMethod}
-                onChange={(value: string) => setPaymentMethod(value)}
-              >
-                {availablePaymentMethods.map((paymentMethod) => (
-                  <div key={paymentMethod.id}>
-                    {isStripeLike(paymentMethod.id) ? (
-                      <StripePaymentContainer
-                        paymentProviderId={paymentMethod.id}
-                        selectedPaymentOptionId={selectedPaymentMethod}
-                        setError={setError}
-                        setPaymentComplete={setPaymentComplete}
-                      />
-                    ) : (
-                      <PaymentContainer
-                        paymentProviderId={paymentMethod.id}
-                        selectedPaymentOptionId={selectedPaymentMethod}
-                      />
-                    )}
-                  </div>
-                ))}
-              </RadioGroup>
-            </>
-          )}
+          <div className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 text-xs sm:text-sm text-indigo-900">
+            <strong className="block font-semibold">
+              {t.checkout.simulatedPaymentTitle}
+            </strong>
+            <span>{t.checkout.simulatedPaymentDescription}</span>
+          </div>
 
-          {paidByGiftcard && (
-            <div className="flex flex-col w-1/3">
-              <Text className="txt-medium-plus text-ui-fg-base mb-1">
-                Payment method
-              </Text>
-              <Text
-                className="txt-medium text-ui-fg-subtle"
-                data-testid="payment-method-summary"
-              >
-                Gift card
-              </Text>
-            </div>
+          {!paidByGiftcard && methodsToShow?.length > 0 && (
+            <RadioGroup
+              value={selectedPaymentMethod}
+              onChange={(value: string) => setPaymentMethod(value)}
+            >
+              {methodsToShow.map((paymentMethod) => (
+                <div key={paymentMethod.id}>
+                  {isStripeLike(paymentMethod.id) ? (
+                    <StripePaymentContainer
+                      paymentProviderId={paymentMethod.id}
+                      selectedPaymentOptionId={selectedPaymentMethod}
+                      setError={setError}
+                      setPaymentComplete={setPaymentComplete}
+                    />
+                  ) : (
+                    <PaymentContainer
+                      paymentProviderId={paymentMethod.id}
+                      selectedPaymentOptionId={selectedPaymentMethod}
+                    />
+                  )}
+                </div>
+              ))}
+            </RadioGroup>
           )}
 
           <ErrorMessage
@@ -197,60 +203,36 @@ const Payment = ({
             }
             data-testid="submit-payment-button"
           >
-            {!activeSession && isStripeLike(selectedPaymentMethod)
-              ? "Enter payment details"
-              : "Continue to review"}
+            {t.checkout.continueToReview}
           </Button>
         </div>
 
         <div className={isOpen ? "hidden" : "block"}>
           {cart && paymentReady && activeSession ? (
-            <div className="flex items-start gap-x-1 w-full">
-              <div className="flex flex-col w-1/3">
-                <Text className="txt-medium-plus text-ui-fg-base mb-1">
-                  Payment method
+            <div className="flex items-start gap-x-4 w-full text-sm">
+              <div className="flex flex-col flex-1">
+                <Text className="font-semibold text-slate-900 mb-1">
+                  {t.checkout.paymentMethodLabel}
                 </Text>
                 <Text
-                  className="txt-medium text-ui-fg-subtle"
+                  className="text-slate-600"
                   data-testid="payment-method-summary"
                 >
-                  {getPaymentInfo(activeSession?.provider_id)?.title ||
-                    activeSession?.provider_id}
+                  {t.checkout.simulatedPaymentTitle}
                 </Text>
               </div>
-              <div className="flex flex-col w-1/3">
-                <Text className="txt-medium-plus text-ui-fg-base mb-1">
-                  Payment details
-                </Text>
-                <div
-                  className="flex gap-2 txt-medium text-ui-fg-subtle items-center"
-                  data-testid="payment-details-summary"
-                >
-                  <Container className="flex items-center h-7 w-fit p-2 bg-ui-button-neutral-hover">
-                    {getPaymentInfo(selectedPaymentMethod)?.icon || (
-                      <CreditCard />
-                    )}
-                  </Container>
-                  <Text>Another step will appear</Text>
-                </div>
+              <div className="flex items-center gap-2 text-slate-600">
+                <Container className="flex items-center h-7 w-fit p-2 bg-slate-100">
+                  {getPaymentInfo(selectedPaymentMethod)?.icon || (
+                    <CreditCard />
+                  )}
+                </Container>
               </div>
-            </div>
-          ) : paidByGiftcard ? (
-            <div className="flex flex-col w-1/3">
-              <Text className="txt-medium-plus text-ui-fg-base mb-1">
-                Payment method
-              </Text>
-              <Text
-                className="txt-medium text-ui-fg-subtle"
-                data-testid="payment-method-summary"
-              >
-                Gift card
-              </Text>
             </div>
           ) : null}
         </div>
       </div>
-      <Divider className="mt-8" />
+      <Divider className="mt-6" />
     </div>
   )
 }

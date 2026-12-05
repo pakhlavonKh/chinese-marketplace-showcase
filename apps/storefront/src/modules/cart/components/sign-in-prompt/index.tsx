@@ -1,24 +1,27 @@
-import { Button, Heading, Text } from "@modules/common/components/ui"
+"use client"
+
+import { useMarketplaceLocale } from "@lib/i18n/context"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import { Button, Heading, Text } from "@modules/common/components/ui"
 
 const SignInPrompt = () => {
+  const { t } = useMarketplaceLocale()
+
   return (
-    <div className="bg-white flex items-center justify-between">
+    <div className="bg-slate-50 rounded-xl border border-slate-200/80 p-4 flex flex-wrap items-center justify-between gap-4">
       <div>
-        <Heading level="h2" className="txt-xlarge">
-          Already have an account?
+        <Heading level="h2" className="text-base font-bold text-slate-900">
+          {t.cart.signInPromptTitle}
         </Heading>
-        <Text className="txt-medium text-ui-fg-subtle mt-2">
-          Sign in for a better experience.
+        <Text className="text-xs sm:text-sm text-slate-600 mt-1">
+          {t.cart.signInPromptSubtitle}
         </Text>
       </div>
-      <div>
-        <LocalizedClientLink href="/account">
-          <Button variant="secondary" className="h-10" data-testid="sign-in-button">
-            Sign in
-          </Button>
-        </LocalizedClientLink>
-      </div>
+      <LocalizedClientLink href="/account">
+        <Button variant="secondary" size="small" data-testid="sign-in-button">
+          {t.cart.signInButton}
+        </Button>
+      </LocalizedClientLink>
     </div>
   )
 }

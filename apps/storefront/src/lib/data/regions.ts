@@ -4,56 +4,83 @@ import { sdk } from "@lib/config"
 import { HttpTypes } from "@medusajs/types"
 import { getCacheOptions } from "./cookies"
 
-export const listRegions = async () => {
+const FALLBACK_UZ_REGION: HttpTypes.StoreRegion = {
+  id: "reg_uz_showcase",
+  name: "Uzbekistan",
+  currency_code: "uzs",
+  automatic_taxes: false,
+  countries: [
+    {
+      id: "uz",
+      iso_2: "uz",
+      iso_3: "uzb",
+      num_code: "860",
+      name: "UZBEKISTAN",
+      display_name: "Uzbekistan",
+    },
+  ],
+} as HttpTypes.StoreRegion
+
+export const listRegions = async (): Promise<HttpTypes.StoreRegion[]> => {
   const next = {
     ...(await getCacheOptions("regions")),
   }
 
-  return await sdk.client
-    .fetch<{ regions: HttpTypes.StoreRegion[] }>(`/store/regions`, {
+  try {
+    const { regions } = await sdk.client.fetch<{
+      regions: HttpTypes.StoreRegion[]
+    }>(`/store/regions`, {
       method: "GET",
       next,
-      cache: "force-cache",
+      cache: "no-store",
     })
-    .then(({ regions }) => regions)
+    return regions?.length ? regions : [FALLBACK_UZ_REGION]
+  } catch {
+    return [FALLBACK_UZ_REGION]
+  }
 }
 
-export const retrieveRegion = async (id: string) => {
+export const retrieveRegion = async (
+  id: string
+): Promise<HttpTypes.StoreRegion | null> => {
   const next = {
     ...(await getCacheOptions(["regions", id].join("-"))),
   }
 
-  return await sdk.client
-    .fetch<{ region: HttpTypes.StoreRegion }>(`/store/regions/${id}`, {
+  try {
+    const { region } = await sdk.client.fetch<{
+      region: HttpTypes.StoreRegion
+    }>(`/store/regions/${id}`, {
       method: "GET",
       next,
-      cache: "force-cache",
+      cache: "no-store",
     })
-    .then(({ region }) => region)
+    return region
+  } catch {
+    return id === FALLBACK_UZ_REGION.id ? FALLBACK_UZ_REGION : null
+  }
 }
 
 const regionMap = new Map<string, HttpTypes.StoreRegion>()
 
 export const getRegion = async (countryCode: string) => {
-  if (regionMap.has(countryCode)) {
-    return regionMap.get(countryCode)
-  }
+  const normalized = countryCode?.toLowerCase() || "uz"
 
   const regions = await listRegions()
 
-  if (!regions) {
-    return null
-  }
-
+  regionMap.clear()
   regions.forEach((region) => {
     region.countries?.forEach((c) => {
-      regionMap.set(c?.iso_2 ?? "", region)
+      if (c?.iso_2) {
+        regionMap.set(c.iso_2.toLowerCase(), region)
+      }
     })
   })
 
-  const region = countryCode
-    ? regionMap.get(countryCode)
-    : regionMap.get("us")
-
-  return region
+  return (
+    regionMap.get(normalized) ??
+    regionMap.get("uz") ??
+    regions[0] ??
+    FALLBACK_UZ_REGION
+  )
 }

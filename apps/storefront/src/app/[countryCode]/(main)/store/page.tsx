@@ -1,23 +1,80 @@
 import { Metadata } from "next"
-import { notFound } from "next/navigation"
+import { Suspense } from "react"
 
-import { getRegion } from "@lib/data/regions"
-import StoreTemplate from "@modules/store/templates"
+import { getDictionary } from "@lib/i18n"
+import { getMarketplaceLocale } from "@lib/i18n/server"
+import {
+  listMarketplaceCategories,
+  MarketplaceCategory,
+  MarketplaceProduct,
+  MarketplaceSortOption,
+  searchMarketplaceProducts,
+} from "@lib/data/marketplace"
+import CatalogTemplate from "@modules/marketplace/templates/catalog-template"
 
-export const metadata: Metadata = {
-  title: "Store",
-  description: "Explore all of our products.",
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getMarketplaceLocale()
+  const t = getDictionary(locale)
+  return {
+    title: t.catalog.title,
+    description: t.catalog.subtitle,
+  }
 }
 
 export default async function StorePage(props: {
-  params: Promise<{ countryCode: string }>
+  searchParams: Promise<{
+    q?: string
+    category?: string
+    source?: string
+    sort?: MarketplaceSortOption
+  }>
 }) {
-  const { countryCode } = await props.params
-  const region = await getRegion(countryCode)
+  const sp = await props.searchParams
+  const locale = await getMarketplaceLocale()
 
-  if (!region) {
-    notFound()
+  const q = sp.q?.trim() || ""
+  const category = sp.category || "all"
+  const source = sp.source || "all"
+  const sort = sp.sort || "relevance"
+
+  let initialProducts: MarketplaceProduct[] = []
+  let initialTotal = 0
+  let initialCategories: MarketplaceCategory[] = []
+  let initialError: string | null = null
+
+  try {
+    const [searchRes, cats] = await Promise.all([
+      searchMarketplaceProducts({
+        q,
+        category,
+        source,
+        sort,
+        locale,
+        limit: 40,
+      }),
+      listMarketplaceCategories(),
+    ])
+    initialProducts = searchRes.products
+    initialTotal = searchRes.total
+    initialCategories = cats
+  } catch (err) {
+    initialError =
+      err instanceof Error ? err.message : "Marketplace API unavailable"
   }
 
-  return <StoreTemplate currencyCode={region.currency_code} />
+  return (
+    <Suspense fallback={<div className="content-container py-12" />}>
+      <CatalogTemplate
+        key={`${q}|${category}|${source}|${sort}`}
+        initialProducts={initialProducts}
+        initialTotal={initialTotal}
+        initialCategories={initialCategories}
+        initialQuery={q}
+        initialCategory={category}
+        initialSource={source}
+        initialSort={sort}
+        initialError={initialError}
+      />
+    </Suspense>
+  )
 }

@@ -27,13 +27,11 @@ function checkEnvVariables() {
       }
     });
 
-    console.error(
+    console.warn(
       c.yellow(
-        "\nPlease set these variables in your .env file or environment before starting the application.\n"
+        "\nPlease set these variables in your .env.local file or environment before connecting to a live Medusa backend.\n"
       )
     );
-
-    process.exit(1);
   }
 }
 

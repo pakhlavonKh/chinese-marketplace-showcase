@@ -14,14 +14,17 @@ export const metadata: Metadata = {
 }
 
 export default async function PageLayout(props: { children: React.ReactNode }) {
-  const customer = await retrieveCustomer()
-  const cart = await retrieveCart()
+  const customer = await retrieveCustomer().catch(() => null)
+  const cart = await retrieveCart().catch(() => null)
   let shippingOptions: StoreCartShippingOption[] = []
 
   if (cart) {
-    const { shipping_options } = await listCartOptions()
-
-    shippingOptions = shipping_options
+    try {
+      const { shipping_options } = await listCartOptions()
+      shippingOptions = shipping_options
+    } catch {
+      shippingOptions = []
+    }
   }
 
   return (
@@ -31,7 +34,7 @@ export default async function PageLayout(props: { children: React.ReactNode }) {
         <CartMismatchBanner customer={customer} cart={cart} />
       )}
 
-      {cart && (
+      {cart && shippingOptions.length > 0 && (
         <FreeShippingPriceNudge
           variant="popup"
           cart={cart}
