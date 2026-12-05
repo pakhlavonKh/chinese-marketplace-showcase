@@ -4,6 +4,7 @@ import {
   ModuleRegistrationName,
   Modules,
   ProductStatus,
+  toHandle,
 } from "@medusajs/framework/utils"
 import {
   createStep,
@@ -334,7 +335,7 @@ const syncMarketplaceProductsStep = createStep(
         input: {
           product_categories: missingCategories.map((cat) => ({
             name: cat.nameUz,
-            handle: cat.slug,
+            handle: toHandle(cat.slug),
             description: cat.descriptionUz,
             is_active: true,
           })),
@@ -361,7 +362,7 @@ const syncMarketplaceProductsStep = createStep(
     const syncedProducts: NormalizedMarketplaceProduct[] = []
 
     for (const product of input.products) {
-      const handle = product.id
+      const handle = toHandle(product.id)
       const existingMedusa = medusaByHandle.get(handle)
       const categoryId = categoryIdByHandle.get(product.categorySlug)
 

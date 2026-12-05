@@ -1,3 +1,4 @@
+import { toHandle } from "@medusajs/framework/utils"
 import { MOCK_CATEGORIES, MOCK_PRODUCTS } from "../data/mock-products"
 import { normalizeMarketplaceProduct } from "../services/normalizer"
 import { getEnvPricingConfig } from "../services/pricing-engine"
@@ -128,7 +129,8 @@ export class MockProviderAdapter implements MarketplaceProviderAdapter {
     const match = MOCK_PRODUCTS.find((item) => {
       const idMatches =
         item.id === externalId ||
-        item.externalId === externalId
+        item.externalId === externalId ||
+        toHandle(item.id) === externalId
       if (!idMatches) {
         return false
       }

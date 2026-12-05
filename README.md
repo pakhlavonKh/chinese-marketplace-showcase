@@ -18,10 +18,11 @@ See [docs/MARKETPLACE_INTEGRATION.md](./docs/MARKETPLACE_INTEGRATION.md) for det
 
 - **Node.js** v22.22+
 - **pnpm** v10+ (`corepack pnpm` matches `"packageManager": "pnpm@10.11.1"`)
-- **PostgreSQL** v15+ (required for `medusa db:generate`, `db:migrate`, seeding, and running the backend)
-- **Redis** (optional; Medusa falls back to in-memory fake Redis in development if `REDIS_URL` is unset)
+- **PostgreSQL** v15+ (via Docker Compose or local install; required for `medusa db:generate`, `db:migrate`, seeding, and running the backend)
+- **Redis** (via Docker Compose or optional; Medusa falls back to in-memory fake Redis in development if `REDIS_URL` is unset)
+- **Docker Desktop / Docker Engine** (recommended for starting PostgreSQL 16 and Redis 7)
 
-## Local Setup
+## Local Setup with Docker
 
 1. **Install dependencies**:
 
@@ -29,7 +30,15 @@ See [docs/MARKETPLACE_INTEGRATION.md](./docs/MARKETPLACE_INTEGRATION.md) for det
 corepack pnpm install --frozen-lockfile
 ```
 
-2. **Configure environment variables**:
+2. **Start PostgreSQL and Redis via Docker Compose**:
+
+```bash
+docker compose up -d --wait
+```
+
+This starts `silkbridge-postgres` (host port `5434` by default to avoid conflicts with any existing `5432` instance, configurable via `POSTGRES_PORT`) and `silkbridge-redis` (host port `6379`).
+
+3. **Configure environment variables**:
 
 Copy `.env.example` values into `apps/backend/.env` and `apps/storefront/.env.local` (or copy the app templates):
 
@@ -38,24 +47,27 @@ cp apps/backend/.env.template apps/backend/.env
 cp apps/storefront/.env.template apps/storefront/.env.local
 ```
 
-Ensure `DATABASE_URL` in `apps/backend/.env` points to a reachable PostgreSQL database.
+Ensure `DATABASE_URL` in `apps/backend/.env` matches your Docker Postgres port (`postgres://postgres:postgres@localhost:5434/medusa-dtc-starter` by default).
 
-3. **Generate module migration, run migrations, and seed Uzbekistan marketplace data**:
+4. **Generate module migration, run migrations, and seed Uzbekistan marketplace data**:
 
 ```bash
 cd apps/backend
 corepack pnpm exec medusa db:generate marketplace
 corepack pnpm exec medusa db:migrate
+corepack pnpm exec medusa db:migrate:search
 corepack pnpm exec medusa user -e admin@test.com -p supersecret
 corepack pnpm exec medusa exec ./src/scripts/seed-marketplace.ts
 ```
 
-4. **Start the Medusa backend** (`http://localhost:9000`, Admin at `http://localhost:9000/app`):
+5. **Start the Medusa backend** (`http://localhost:9000`, Admin at `http://localhost:9000/app`):
 
 ```bash
 cd apps/backend
 corepack pnpm run dev
 ```
+
+> **Windows + Docker Desktop note:** If WinNAT / Hyper-V reserves port `9000` (`EACCES: permission denied 0.0.0.0:9000`), run `corepack pnpm exec medusa develop -p 9100` and set `NEXT_PUBLIC_MEDUSA_BACKEND_URL=http://localhost:9100` in `apps/storefront/.env.local`.
 
 Open `http://localhost:9000/app`, sign in as `admin@test.com`, go to **Settings → Publishable API Keys**, copy the default key, and set it in `apps/storefront/.env.local`:
 
@@ -64,7 +76,7 @@ NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=pk_...
 NEXT_PUBLIC_DEFAULT_REGION=uz
 ```
 
-5. **Start the Next.js storefront** (`http://localhost:8000`):
+6. **Start the Next.js storefront** (`http://localhost:8000`):
 
 ```bash
 cd apps/storefront

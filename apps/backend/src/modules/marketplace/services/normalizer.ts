@@ -1,3 +1,4 @@
+import { toHandle } from "@medusajs/framework/utils"
 import type { RawMarketplaceProduct } from "../providers/types"
 import type {
   NormalizedMarketplaceProduct,
@@ -74,7 +75,7 @@ export function normalizeMarketplaceProduct(
     source: raw.source,
     categorySlug: raw.categorySlug,
     medusaProductId: options?.medusaProductId ?? null,
-    medusaHandle: options?.medusaHandle ?? raw.id,
+    medusaHandle: options?.medusaHandle ?? toHandle(raw.id),
     originalTitleZh: raw.originalTitleZh,
     originalDescriptionZh: raw.originalDescriptionZh,
     titleUz: raw.titleUz ?? null,

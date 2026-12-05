@@ -1,4 +1,4 @@
-import { MedusaError, MedusaService } from "@medusajs/framework/utils"
+import { MedusaError, MedusaService, toHandle } from "@medusajs/framework/utils"
 import { MOCK_CATEGORIES } from "./data/mock-products"
 import MarketplaceConfig from "./models/marketplace-config"
 import MarketplaceProduct from "./models/marketplace-product"
@@ -438,7 +438,7 @@ class MarketplaceModuleService extends MedusaService({
       source: product.source,
       category_slug: product.categorySlug,
       medusa_product_id: product.medusaProductId ?? null,
-      medusa_handle: product.medusaHandle ?? product.id,
+      medusa_handle: product.medusaHandle ?? toHandle(product.id),
       original_title_zh: product.originalTitleZh,
       original_description_zh: product.originalDescriptionZh,
       title_uz: product.titleUz,
