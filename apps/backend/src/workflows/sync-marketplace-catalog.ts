@@ -24,7 +24,7 @@ import {
   updateStoresWorkflow,
 } from "@medusajs/medusa/core-flows"
 import { MARKETPLACE_MODULE } from "../modules/marketplace"
-import { MOCK_CATEGORIES } from "../modules/marketplace/data/mock-products"
+import { MARKETPLACE_CATEGORIES } from "../modules/marketplace/categories"
 import { createMarketplaceProvider } from "../modules/marketplace/providers/registry"
 import MarketplaceModuleService from "../modules/marketplace/service"
 import type {
@@ -35,6 +35,10 @@ import type {
 type SyncMarketplaceCatalogInput = {
   provider?: ProviderName
   limit?: number
+}
+
+type SyncLiveMarketplaceProductInput = {
+  product: NormalizedMarketplaceProduct
 }
 
 const COURIER_SHIPPING_FEE_UZS = 35000
@@ -48,26 +52,86 @@ const fetchProviderCatalogStep = createStep(
     const targetProvider = input.provider ?? config.active_provider
     const adapter = createMarketplaceProvider(targetProvider)
 
-    const result = await adapter.searchProducts(
-      { limit: input.limit ?? 50 },
-      {
-        pricingConfig: {
-          cnyToUzsRate: config.cny_to_uzs_rate,
-          chinaDomesticShippingCny: config.china_domestic_shipping_cny,
-          serviceFeePercent: config.service_fee_percent,
-          shippingEstimatePerKgUzs: config.shipping_estimate_per_kg_uzs,
-          defaultWeightKg: config.default_weight_kg,
-          customsEstimatePercent: config.customs_estimate_percent,
-          currencyBufferPercent: config.currency_buffer_percent,
-          businessMarginPercent: config.business_margin_percent,
-        },
-      }
+    const pricingConfig = {
+      cnyToUzsRate: config.cny_to_uzs_rate,
+      chinaDomesticShippingCny: config.china_domestic_shipping_cny,
+      serviceFeePercent: config.service_fee_percent,
+      shippingEstimatePerKgUzs: config.shipping_estimate_per_kg_uzs,
+      defaultWeightKg: config.default_weight_kg,
+      customsEstimatePercent: config.customs_estimate_percent,
+      currencyBufferPercent: config.currency_buffer_percent,
+      businessMarginPercent: config.business_margin_percent,
+    }
+
+    const requestedLimit = Math.min(Math.max(input.limit ?? 15, 1), 50)
+    const perCategory = Math.max(
+      1,
+      Math.ceil(requestedLimit / MARKETPLACE_CATEGORIES.length)
     )
 
+    const categoryBatches = await Promise.all(
+      MARKETPLACE_CATEGORIES.map((category) =>
+        adapter
+          .searchProducts(
+            { category: category.slug, limit: perCategory },
+            { pricingConfig }
+          )
+          .catch(() => null)
+      )
+    )
+
+    const seenIds = new Set<string>()
+    const collected: NormalizedMarketplaceProduct[] = []
+
+    for (const batch of categoryBatches) {
+      for (const item of batch?.products ?? []) {
+        if (!seenIds.has(item.externalId) && collected.length < requestedLimit) {
+          seenIds.add(item.externalId)
+          collected.push(item)
+        }
+      }
+    }
+
+    if (collected.length === 0) {
+      const fallbackSearch = await adapter.searchProducts(
+        { limit: requestedLimit },
+        { pricingConfig }
+      )
+      for (const item of fallbackSearch.products) {
+        if (!seenIds.has(item.externalId)) {
+          seenIds.add(item.externalId)
+          collected.push(item)
+        }
+      }
+    }
+
+    // Enrich search items with full SKU variants and attributes in bounded batches
+    const enrichedProducts: NormalizedMarketplaceProduct[] = []
+    for (let i = 0; i < collected.length; i += 5) {
+      const slice = collected.slice(i, i + 5)
+      const details = await Promise.all(
+        slice.map(async (item) => {
+          try {
+            const detail = await adapter.getProductDetails(
+              item.externalId,
+              item.source,
+              { pricingConfig }
+            )
+            return detail
+              ? { ...detail, categorySlug: item.categorySlug }
+              : item
+          } catch {
+            return item
+          }
+        })
+      )
+      enrichedProducts.push(...details)
+    }
+
     return new StepResponse({
-      provider: result.provider,
-      isDemo: result.isDemo,
-      products: result.products,
+      provider: targetProvider,
+      isDemo: false,
+      products: enrichedProducts,
       autoTranslateEnabled: config.auto_translate_enabled,
     })
   }
@@ -199,12 +263,8 @@ const ensureUzbekistanRegionStep = createStep(
       tashkentLocationId = result[0].id
 
       await link.create({
-        [Modules.STOCK_LOCATION]: {
-          stock_location_id: tashkentLocationId,
-        },
-        [Modules.FULFILLMENT]: {
-          fulfillment_provider_id: "manual_manual",
-        },
+        [Modules.STOCK_LOCATION]: { stock_location_id: tashkentLocationId },
+        [Modules.FULFILLMENT]: { fulfillment_provider_id: "manual_manual" },
       })
 
       if (salesChannelId) {
@@ -217,37 +277,34 @@ const ensureUzbekistanRegionStep = createStep(
       }
 
       if (shippingProfileId) {
-        const fulfillmentSet = await fulfillmentService.createFulfillmentSets({
-          name: "Uzbekistan Cross-Border Delivery",
-          type: "shipping",
-          service_zones: [
-            {
-              name: "Uzbekistan",
-              geo_zones: [{ country_code: "uz", type: "country" }],
-            },
-          ],
-        })
+        const fulfillmentSet =
+          await fulfillmentService.createFulfillmentSets({
+            name: "Uzbekistan Cross-Border Delivery",
+            type: "shipping",
+            service_zones: [
+              {
+                name: "Uzbekistan Nationwide",
+                geo_zones: [{ country_code: "uz", type: "country" }],
+              },
+            ],
+          })
 
         await link.create({
-          [Modules.STOCK_LOCATION]: {
-            stock_location_id: tashkentLocationId,
-          },
-          [Modules.FULFILLMENT]: {
-            fulfillment_set_id: fulfillmentSet.id,
-          },
+          [Modules.STOCK_LOCATION]: { stock_location_id: tashkentLocationId },
+          [Modules.FULFILLMENT]: { fulfillment_set_id: fulfillmentSet.id },
         })
 
         await createShippingOptionsWorkflow(container).run({
           input: [
             {
-              name: "Tashkent Pickup Hub (Demo)",
+              name: "Tashkent Pickup Hub",
               price_type: "flat",
               provider_id: "manual_manual",
               service_zone_id: fulfillmentSet.service_zones[0].id,
               shipping_profile_id: shippingProfileId,
               type: {
                 label: "Pickup",
-                description: "Pick up from Tashkent consolidation hub.",
+                description: "Free pickup from Tashkent consolidation center.",
                 code: "uz-pickup",
               },
               prices: [
@@ -264,7 +321,7 @@ const ensureUzbekistanRegionStep = createStep(
               ],
             },
             {
-              name: "Uzbekistan Courier Delivery (Demo)",
+              name: "Uzbekistan Courier Delivery",
               price_type: "flat",
               provider_id: "manual_manual",
               service_zone_id: fulfillmentSet.service_zones[0].id,
@@ -303,6 +360,97 @@ const ensureUzbekistanRegionStep = createStep(
   }
 )
 
+function buildMedusaProductOptionsAndVariants(
+  product: NormalizedMarketplaceProduct,
+  handle: string
+) {
+  const sourceVariants =
+    product.variants.length > 0
+      ? product.variants
+      : [
+          {
+            externalVariantId: "default",
+            sku: `${handle.toUpperCase()}-STD`,
+            labelZh: "标准版",
+            labelUz: "Standart",
+            labelRu: "Стандарт",
+            options: [],
+            priceCny: product.originalPriceCny,
+            finalPriceUzs: product.finalPriceUzs,
+            stockStatus: product.stockStatus,
+          },
+        ]
+
+  const optionTitles = Array.from(
+    new Set(
+      sourceVariants.flatMap((v) =>
+        v.options.map((o) => (o.nameUz || o.nameZh || "Variant").trim())
+      )
+    )
+  ).filter(Boolean)
+
+  const normalizedOptionTitles =
+    optionTitles.length > 0 ? optionTitles : ["Variant"]
+
+  const optionValueSets = new Map<string, Set<string>>(
+    normalizedOptionTitles.map((title) => [title, new Set<string>()])
+  )
+
+  const seenSkus = new Set<string>()
+  const seenCombos = new Set<string>()
+  const builtVariants: Array<{
+    title: string
+    sku: string
+    manage_inventory: false
+    options: Record<string, string>
+    prices: Array<{ currency_code: string; amount: number }>
+  }> = []
+
+  sourceVariants.forEach((variant, idx) => {
+    const optionsRecord: Record<string, string> = {}
+    for (const title of normalizedOptionTitles) {
+      const matched = variant.options.find(
+        (o) => (o.nameUz || o.nameZh || "Variant").trim() === title
+      )
+      const val = (matched?.valueUz || matched?.valueZh || "Standard").trim()
+      optionsRecord[title] = val
+      optionValueSets.get(title)?.add(val)
+    }
+
+    const comboKey = JSON.stringify(optionsRecord)
+    if (seenCombos.has(comboKey)) {
+      return
+    }
+    seenCombos.add(comboKey)
+
+    let sku = (variant.sku || `${handle.toUpperCase()}-${idx + 1}`).trim()
+    while (seenSkus.has(sku)) {
+      sku = `${sku}-${idx + 1}`
+    }
+    seenSkus.add(sku)
+
+    builtVariants.push({
+      title: (variant.labelUz || variant.labelZh || `Option ${idx + 1}`).trim(),
+      sku,
+      manage_inventory: false,
+      options: optionsRecord,
+      prices: [
+        {
+          currency_code: "uzs",
+          amount: Math.max(1, Math.round(variant.finalPriceUzs)),
+        },
+      ],
+    })
+  })
+
+  const productOptions = normalizedOptionTitles.map((title) => ({
+    title,
+    values: Array.from(optionValueSets.get(title) ?? ["Standard"]),
+  }))
+
+  return { productOptions, builtVariants, normalizedVariants: sourceVariants }
+}
+
 const syncMarketplaceProductsStep = createStep(
   "sync-marketplace-products",
   async (
@@ -326,7 +474,7 @@ const syncMarketplaceProductsStep = createStep(
       fields: ["id", "handle", "name"],
     })
 
-    const missingCategories = MOCK_CATEGORIES.filter(
+    const missingCategories = MARKETPLACE_CATEGORIES.filter(
       (cat) => !existingCategories.some((ec) => ec.handle === cat.slug)
     )
 
@@ -389,29 +537,8 @@ const syncMarketplaceProductsStep = createStep(
       const variantMap: Record<string, string> = {}
 
       if (!existingMedusa && input.shippingProfileId && input.salesChannelId) {
-        const optionTitles = Array.from(
-          new Set(
-            product.variants.flatMap((v) =>
-              v.options.map((o) => o.nameUz || o.nameZh)
-            )
-          )
-        )
-
-        const productOptions =
-          optionTitles.length > 0
-            ? optionTitles.map((title) => ({
-                title,
-                values: Array.from(
-                  new Set(
-                    product.variants.flatMap((v) =>
-                      v.options
-                        .filter((o) => (o.nameUz || o.nameZh) === title)
-                        .map((o) => o.valueUz || o.valueZh)
-                    )
-                  )
-                ),
-              }))
-            : [{ title: "Variant", values: ["Standard"] }]
+        const { productOptions, builtVariants } =
+          buildMedusaProductOptionsAndVariants(product, handle)
 
         const { result: createdList } = await createProductsWorkflow(
           container
@@ -421,9 +548,14 @@ const syncMarketplaceProductsStep = createStep(
               {
                 title: product.titleUz || product.originalTitleZh,
                 handle,
-                subtitle: `${product.source.toUpperCase()} · ${product.originalTitleZh}`,
+                subtitle: `${product.source.toUpperCase()} · ${product.originalTitleZh}`.slice(
+                  0,
+                  200
+                ),
                 description:
-                  product.descriptionUz || product.originalDescriptionZh,
+                  product.descriptionUz ||
+                  product.originalDescriptionZh ||
+                  product.originalTitleZh,
                 status: ProductStatus.PUBLISHED,
                 thumbnail: product.images[0],
                 images: product.images.map((url) => ({ url })),
@@ -433,45 +565,7 @@ const syncMarketplaceProductsStep = createStep(
                 sales_channels: [{ id: input.salesChannelId }],
                 metadata,
                 options: productOptions,
-                variants: (product.variants.length > 0
-                  ? product.variants
-                  : [
-                      {
-                        externalVariantId: "default",
-                        sku: `${handle.toUpperCase()}-STD`,
-                        labelZh: "标准版",
-                        labelUz: "Standart",
-                        labelRu: "Стандарт",
-                        options: [],
-                        priceCny: product.originalPriceCny,
-                        finalPriceUzs: product.finalPriceUzs,
-                        stockStatus: product.stockStatus,
-                      },
-                    ]
-                ).map((variant) => {
-                  const optionsRecord: Record<string, string> = {}
-                  if (variant.options.length > 0) {
-                    for (const opt of variant.options) {
-                      optionsRecord[opt.nameUz || opt.nameZh] =
-                        opt.valueUz || opt.valueZh
-                    }
-                  } else {
-                    optionsRecord["Variant"] = "Standard"
-                  }
-
-                  return {
-                    title: variant.labelUz || variant.labelZh,
-                    sku: variant.sku,
-                    manage_inventory: false,
-                    options: optionsRecord,
-                    prices: [
-                      {
-                        currency_code: "uzs",
-                        amount: variant.finalPriceUzs,
-                      },
-                    ],
-                  }
-                }),
+                variants: builtVariants,
               },
             ],
           },
@@ -498,14 +592,46 @@ const syncMarketplaceProductsStep = createStep(
         })
       }
 
+      const fallbackSku = `${handle.toUpperCase()}-STD`
+      const resolvedVariants =
+        product.variants.length > 0
+          ? product.variants.map((v, idx) => {
+              const sku = (
+                v.sku || `${handle.toUpperCase()}-${idx + 1}`
+              ).trim()
+              return {
+                ...v,
+                medusaVariantId:
+                  variantMap[sku] ??
+                  v.medusaVariantId ??
+                  Object.values(variantMap)[idx] ??
+                  Object.values(variantMap)[0] ??
+                  null,
+              }
+            })
+          : [
+              {
+                externalVariantId: "default",
+                medusaVariantId:
+                  variantMap[fallbackSku] ??
+                  Object.values(variantMap)[0] ??
+                  null,
+                sku: fallbackSku,
+                labelZh: "标准版",
+                labelUz: "Standart",
+                labelRu: "Стандарт",
+                options: [],
+                priceCny: product.originalPriceCny,
+                finalPriceUzs: product.finalPriceUzs,
+                stockStatus: product.stockStatus,
+              },
+            ]
+
       const enriched: NormalizedMarketplaceProduct = {
         ...product,
         medusaProductId,
         medusaHandle: handle,
-        variants: product.variants.map((v) => ({
-          ...v,
-          medusaVariantId: variantMap[v.sku] ?? v.medusaVariantId ?? null,
-        })),
+        variants: resolvedVariants,
       }
 
       let saved = await marketplaceService.upsertNormalizedProduct(enriched)
@@ -544,6 +670,43 @@ export const syncMarketplaceCatalogWorkflow = createWorkflow(
       provider: catalog.provider,
       isDemo: catalog.isDemo,
       autoTranslateEnabled: catalog.autoTranslateEnabled,
+      salesChannelId: regionSetup.salesChannelId,
+      shippingProfileId: regionSetup.shippingProfileId,
+      supportedCurrencies: regionSetup.supportedCurrencies,
+    })
+
+    return new WorkflowResponse(result)
+  }
+)
+
+const prepareSingleLiveProductStep = createStep(
+  "prepare-single-live-product",
+  async (input: SyncLiveMarketplaceProductInput, { container }) => {
+    const marketplaceService =
+      container.resolve<MarketplaceModuleService>(MARKETPLACE_MODULE)
+    const config = await marketplaceService.getOrCreateConfig()
+    return new StepResponse({
+      products: [input.product],
+      provider: input.product.providerName,
+      isDemo: false,
+      autoTranslateEnabled: config.auto_translate_enabled,
+    })
+  }
+)
+
+export const syncLiveMarketplaceProductWorkflowId =
+  "sync-live-marketplace-product"
+
+export const syncLiveMarketplaceProductWorkflow = createWorkflow(
+  syncLiveMarketplaceProductWorkflowId,
+  (input: SyncLiveMarketplaceProductInput) => {
+    const regionSetup = ensureUzbekistanRegionStep({})
+    const payload = prepareSingleLiveProductStep(input)
+    const result = syncMarketplaceProductsStep({
+      products: payload.products,
+      provider: payload.provider,
+      isDemo: payload.isDemo,
+      autoTranslateEnabled: payload.autoTranslateEnabled,
       salesChannelId: regionSetup.salesChannelId,
       shippingProfileId: regionSetup.shippingProfileId,
       supportedCurrencies: regionSetup.supportedCurrencies,

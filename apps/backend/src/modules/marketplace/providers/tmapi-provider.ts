@@ -113,7 +113,16 @@ export class TmapiProviderAdapter implements MarketplaceProviderAdapter {
         },
       })
 
-      if (!res.ok) {
+      const payload = (await res.json().catch(() => null)) as
+        | { code?: number; message?: string; msg?: string }
+        | null
+      const upstreamMsg = payload?.message ?? payload?.msg
+      const detail =
+        payload?.code || upstreamMsg
+          ? ` (${[payload?.code, upstreamMsg].filter(Boolean).join(": ")})`
+          : ""
+
+      if (!res.ok || (typeof payload?.code === "number" && payload.code !== 200)) {
         return {
           provider: "tmapi",
           displayName: "TMAPI (Taobao / 1688 / Pinduoduo / Alibaba)",
@@ -129,7 +138,7 @@ export class TmapiProviderAdapter implements MarketplaceProviderAdapter {
           baseUrl: this.baseUrl,
           hasApiKey: true,
           verified: false,
-          message: `TMAPI returned HTTP ${res.status}. Verify TMAPI_API_KEY and subscribed platform plan.`,
+          message: `TMAPI returned HTTP ${res.status}${detail}. Verify TMAPI_API_KEY, account quota, and subscribed platform plan.`,
           documentationUrl: TMAPI_DOCS_URL,
           pendingEndpoints: TMAPI_PENDING_ENDPOINTS,
           checkedAt: new Date().toISOString(),
@@ -190,7 +199,7 @@ export class TmapiProviderAdapter implements MarketplaceProviderAdapter {
     if (!this.isConfigured()) {
       throw new MedusaError(
         MedusaError.Types.INVALID_DATA,
-        "TMAPI provider is not configured (missing TMAPI_API_KEY). Switch MARKETPLACE_PROVIDER=mock for demo data or provide TMAPI credentials."
+        "TMAPI provider is not configured (missing TMAPI_API_KEY). Provide TMAPI credentials or switch to OTAPI."
       )
     }
 

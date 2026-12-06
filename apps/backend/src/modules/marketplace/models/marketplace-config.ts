@@ -3,7 +3,7 @@ import { model } from "@medusajs/framework/utils"
 const MarketplaceConfig = model.define("marketplace_config", {
   id: model.id().primaryKey(),
   key: model.text().unique(),
-  active_provider: model.enum(["mock", "otapi", "tmapi"]).default("mock"),
+  active_provider: model.enum(["otapi", "tmapi"]).default("otapi"),
   cny_to_uzs_rate: model.float().default(1800),
   china_domestic_shipping_cny: model.float().default(12),
   service_fee_percent: model.float().default(8),

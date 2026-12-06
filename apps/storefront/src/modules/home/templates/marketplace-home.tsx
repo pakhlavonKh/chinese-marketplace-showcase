@@ -17,32 +17,32 @@ import { FormEvent, useState } from "react"
 const CATEGORY_CARDS: {
   slug: MarketplaceCategoryKey
   accent: string
-  image: string
+  tagZh: string
 }[] = [
   {
     slug: "electronics",
-    accent: "from-indigo-500/10 to-violet-500/10 border-indigo-200/70",
-    image: "/images/products/earbuds-anc.jpg",
+    accent: "from-indigo-500/15 to-violet-500/10 border-indigo-200/70",
+    tagZh: "数码电子",
   },
   {
     slug: "clothing",
-    accent: "from-sky-500/10 to-indigo-500/10 border-sky-200/70",
-    image: "/images/products/windbreaker-jacket.jpg",
+    accent: "from-sky-500/15 to-indigo-500/10 border-sky-200/70",
+    tagZh: "潮流服饰",
   },
   {
     slug: "shoes",
-    accent: "from-violet-500/10 to-purple-500/10 border-violet-200/70",
-    image: "/images/products/running-sneakers.jpg",
+    accent: "from-violet-500/15 to-purple-500/10 border-violet-200/70",
+    tagZh: "运动鞋靴",
   },
   {
     slug: "home-kitchen",
-    accent: "from-amber-500/10 to-orange-500/10 border-amber-200/70",
-    image: "/images/products/espresso-maker.jpg",
+    accent: "from-amber-500/15 to-orange-500/10 border-amber-200/70",
+    tagZh: "家居厨电",
   },
   {
     slug: "accessories",
-    accent: "from-emerald-500/10 to-teal-500/10 border-emerald-200/70",
-    image: "/images/products/laptop-backpack.jpg",
+    accent: "from-emerald-500/15 to-teal-500/10 border-emerald-200/70",
+    tagZh: "箱包配饰",
   },
 ]
 
@@ -68,7 +68,13 @@ export default function MarketplaceHome({
   const router = useRouter()
   const [heroQuery, setHeroQuery] = useState("")
 
-  const countBySlug = new Map(categories.map((c) => [c.slug, c.productCount]))
+  const imageByCategory = new Map<string, string>()
+  for (const prod of popularProducts) {
+    if (!imageByCategory.has(prod.categorySlug) && prod.images[0]) {
+      imageByCategory.set(prod.categorySlug, prod.images[0])
+    }
+  }
+  const categoryBySlug = new Map(categories.map((c) => [c.slug, c]))
   const safeCountry = countryCode || "uz"
 
   const handleHeroSearch = (e: FormEvent) => {
@@ -183,33 +189,39 @@ export default function MarketplaceHome({
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-          {CATEGORY_CARDS.map((card) => (
-            <LocalizedClientLink
-              key={card.slug}
-              href={`/store?category=${card.slug}`}
-              className={`group rounded-2xl border bg-gradient-to-br ${card.accent} p-4 bg-white hover:shadow-md transition-all flex flex-col justify-between gap-4`}
-            >
-              <div className="relative h-28 w-full rounded-xl overflow-hidden bg-[#F5F6FA] border border-white">
-                <Image
-                  src={card.image}
-                  alt={t.categories[card.slug]}
-                  fill
-                  sizes="(max-width: 640px) 50vw, 20vw"
-                  className="object-cover group-hover:scale-105 transition-transform duration-300"
-                />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 group-hover:text-indigo-700">
-                  {t.categories[card.slug]}
-                </h3>
-                {countBySlug.has(card.slug) && (
-                  <span className="text-xs text-slate-500">
-                    {countBySlug.get(card.slug)} {t.catalog.foundCount}
-                  </span>
-                )}
-              </div>
-            </LocalizedClientLink>
-          ))}
+          {CATEGORY_CARDS.map((card) => {
+            const liveThumb = imageByCategory.get(card.slug)
+            const catLabelZh = categoryBySlug.get(card.slug)?.nameZh || card.tagZh
+            return (
+              <LocalizedClientLink
+                key={card.slug}
+                href={`/store?category=${card.slug}`}
+                className={`group rounded-2xl border bg-gradient-to-br ${card.accent} p-4 bg-white hover:shadow-md transition-all flex flex-col justify-between gap-4`}
+              >
+                <div className="relative h-28 w-full rounded-xl overflow-hidden bg-[#F5F6FA] border border-white flex items-center justify-center">
+                  {liveThumb ? (
+                    <Image
+                      src={liveThumb}
+                      alt={t.categories[card.slug]}
+                      fill
+                      sizes="(max-width: 640px) 50vw, 20vw"
+                      className="object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  ) : (
+                    <span className="text-sm font-semibold tracking-wider text-indigo-700/80">
+                      {catLabelZh}
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 group-hover:text-indigo-700">
+                    {t.categories[card.slug]}
+                  </h3>
+                  <span className="text-xs text-slate-500">{catLabelZh}</span>
+                </div>
+              </LocalizedClientLink>
+            )
+          })}
         </div>
       </section>
 

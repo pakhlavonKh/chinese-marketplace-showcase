@@ -17,23 +17,20 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
     return
   }
 
-  // When no rows have been persisted via sync yet, preview the configured provider catalog
-  const overview = await marketplaceService.getProviderOverview()
-  if (overview.activeProvider === "mock") {
-    const preview = await marketplaceService.searchCatalog({ limit: 50 })
+  try {
+    const preview = await marketplaceService.searchCatalog({ limit: 20 })
     res.status(200).json({
       products: preview.products,
       count: preview.total,
       synced: false,
       message:
-        "Showing unsynced mock catalog preview. Click 'Sync Catalog' to persist products into Medusa.",
+        "Showing live API search preview. Click 'Sync Catalog' to import products and variants into Medusa.",
     })
-    return
+  } catch {
+    res.status(200).json({
+      products: [],
+      count: 0,
+      synced: false,
+    })
   }
-
-  res.status(200).json({
-    products: [],
-    count: 0,
-    synced: false,
-  })
 }

@@ -5,7 +5,7 @@ export type MarketplaceSource =
   | "pinduoduo"
   | "alibaba"
 
-export type ProviderName = "mock" | "otapi" | "tmapi"
+export type ProviderName = "otapi" | "tmapi"
 
 export type MarketplaceCategorySlug =
   | "electronics"

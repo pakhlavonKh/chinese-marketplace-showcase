@@ -1,5 +1,5 @@
 import { MedusaError, MedusaService, toHandle } from "@medusajs/framework/utils"
-import { MOCK_CATEGORIES } from "./data/mock-products"
+import { MARKETPLACE_CATEGORIES } from "./categories"
 import MarketplaceConfig from "./models/marketplace-config"
 import MarketplaceProduct from "./models/marketplace-product"
 import TranslationCache from "./models/translation-cache"
@@ -241,7 +241,6 @@ class MarketplaceModuleService extends MedusaService({
     const config = await this.getOrCreateConfig()
     const adapters = listAllProviderAdapters()
     const statuses = await Promise.all([
-      adapters.mock.getProviderStatus(),
       adapters.otapi.getProviderStatus(false),
       adapters.tmapi.getProviderStatus(false),
     ])
@@ -263,13 +262,10 @@ class MarketplaceModuleService extends MedusaService({
     const target = normalizeProviderName(provider ?? config.active_provider)
     const adapters = listAllProviderAdapters()
 
-    if (target === "otapi") {
-      return await adapters.otapi.getProviderStatus(true)
-    }
     if (target === "tmapi") {
       return await adapters.tmapi.getProviderStatus(true)
     }
-    return await adapters.mock.getProviderStatus()
+    return await adapters.otapi.getProviderStatus(true)
   }
 
   public async listSyncedMarketplaceProducts(): Promise<
@@ -291,82 +287,56 @@ class MarketplaceModuleService extends MedusaService({
     const config = await this.getOrCreateConfig()
     const pricingConfig = configRecordToPricingInput(config)
     const providerName = config.active_provider
-    const limit = Math.min(Math.max(params.limit ?? 20, 1), 100)
-    const offset = Math.max(params.offset ?? 0, 0)
 
     const persistedRows = (await this.listMarketplaceProducts(
-      {},
+      { is_demo: false },
       { take: 250 }
     )) as unknown as ProductRecord[]
 
-    if (persistedRows.length > 0 && providerName === "mock") {
-      let items = persistedRows.map((row) =>
-        mapProductRecordToNormalized(row, pricingConfig)
-      )
-
-      const category =
-        params.category && params.category !== "all"
-          ? params.category.trim().toLowerCase()
-          : undefined
-      const source =
-        params.source && params.source !== "all" ? params.source : undefined
-      const query = (params.query ?? "").trim().toLowerCase()
-
-      if (category) {
-        items = items.filter((item) => item.categorySlug === category)
-      }
-
-      if (source) {
-        items = items.filter((item) => item.source === source)
-      }
-
-      if (query) {
-        items = items.filter((item) => {
-          const haystack = [
-            item.originalTitleZh,
-            item.originalDescriptionZh,
-            item.titleUz ?? "",
-            item.descriptionUz ?? "",
-            item.titleRu ?? "",
-            item.descriptionRu ?? "",
-            item.source,
-            item.categorySlug,
-            ...item.specifications.flatMap((s) => [
-              s.valueZh,
-              s.valueUz ?? "",
-              s.valueRu ?? "",
-            ]),
-          ]
-            .join(" ")
-            .toLowerCase()
-          return haystack.includes(query)
-        })
-      }
-
-      const sort = params.sort ?? "relevance"
-      if (sort === "price_asc") {
-        items.sort((a, b) => a.finalPriceUzs - b.finalPriceUzs)
-      } else if (sort === "price_desc") {
-        items.sort((a, b) => b.finalPriceUzs - a.finalPriceUzs)
-      } else if (sort === "newest") {
-        items.sort((a, b) => b.lastSyncedAt.localeCompare(a.lastSyncedAt))
-      }
-
-      const total = items.length
-      return {
-        products: items.slice(offset, offset + limit),
-        total,
-        limit,
-        offset,
-        provider: providerName,
-        isDemo: items.some((i) => i.isDemo),
-        disclaimer:
-          "Catalog served from synced demo marketplace products (MARKETPLACE_PROVIDER=mock).",
-      }
-    }
+    const persistedByExternalKey = new Map(
+      persistedRows.map((row) => [`${row.source}:${row.external_id}`, row])
+    )
 
     const adapter = createMarketplaceProvider(providerName)
-    return await adapter.searchProducts(params, { pricingConfig })
+    const liveResult = await adapter.searchProducts(params, { pricingConfig })
+
+    const mergedProducts = liveResult.products.map((product) => {
+      const existing = persistedByExternalKey.get(
+        `${product.source}:${product.externalId}`
+      )
+      if (!existing) {
+        return product
+      }
+
+      const savedVariants = Array.isArray(existing.variants)
+        ? existing.variants
+        : []
+      const savedVariantIdBySku = new Map(
+        savedVariants.map((v) => [v.sku, v.medusaVariantId ?? null])
+      )
+
+      return {
+        ...product,
+        medusaProductId: existing.medusa_product_id ?? product.medusaProductId,
+        medusaHandle: existing.medusa_handle ?? product.medusaHandle,
+        titleUz: existing.title_uz ?? product.titleUz,
+        descriptionUz: existing.description_uz ?? product.descriptionUz,
+        titleRu: existing.title_ru ?? product.titleRu,
+        descriptionRu: existing.description_ru ?? product.descriptionRu,
+        translationStatus: existing.translation_status,
+        translationProvider: existing.translation_provider,
+        variants: product.variants.map((v) => ({
+          ...v,
+          medusaVariantId:
+            savedVariantIdBySku.get(v.sku) ?? v.medusaVariantId ?? null,
+        })),
+      }
+    })
+
+    return {
+      ...liveResult,
+      products: mergedProducts,
+    }
   }
 
   public async getCatalogProduct(
@@ -392,34 +362,27 @@ class MarketplaceModuleService extends MedusaService({
       return mapProductRecordToNormalized(matched, pricingConfig)
     }
 
-    if (config.active_provider === "mock") {
-      const adapter = createMarketplaceProvider("mock")
+    try {
+      const adapter = createMarketplaceProvider(config.active_provider)
       return await adapter.getProductDetails(idOrHandle, undefined, {
         pricingConfig,
       })
+    } catch {
+      return null
     }
-
-    return null
   }
 
   public async getCatalogCategories(): Promise<MarketplaceCategory[]> {
     const config = await this.getOrCreateConfig()
-    const persisted = (await this.listMarketplaceProducts(
-      {},
-      { take: 250 }
-    )) as unknown as ProductRecord[]
-
-    if (persisted.length > 0 && config.active_provider === "mock") {
-      return MOCK_CATEGORIES.map((category) => ({
+    try {
+      const adapter = createMarketplaceProvider(config.active_provider)
+      return await adapter.getCategories()
+    } catch {
+      return MARKETPLACE_CATEGORIES.map((category) => ({
         ...category,
-        productCount: persisted.filter(
-          (row) => row.category_slug === category.slug
-        ).length,
+        productCount: 0,
       }))
     }
-
-    const adapter = createMarketplaceProvider(config.active_provider)
-    return await adapter.getCategories()
   }
 
   public async upsertNormalizedProduct(

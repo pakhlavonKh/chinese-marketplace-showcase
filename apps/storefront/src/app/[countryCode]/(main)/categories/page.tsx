@@ -4,16 +4,11 @@ import Image from "next/image"
 import { getDictionary } from "@lib/i18n"
 import { getMarketplaceLocale } from "@lib/i18n/server"
 import { MarketplaceCategoryKey } from "@lib/i18n/types"
-import { listMarketplaceCategories } from "@lib/data/marketplace"
+import {
+  listMarketplaceCategories,
+  searchMarketplaceProducts,
+} from "@lib/data/marketplace"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-
-const CATEGORY_VISUALS: Record<MarketplaceCategoryKey, string> = {
-  electronics: "/images/products/earbuds-anc.jpg",
-  clothing: "/images/products/windbreaker-jacket.jpg",
-  shoes: "/images/products/running-sneakers.jpg",
-  "home-kitchen": "/images/products/espresso-maker.jpg",
-  accessories: "/images/products/laptop-backpack.jpg",
-}
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getMarketplaceLocale()
@@ -27,7 +22,19 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function CategoriesIndexPage() {
   const locale = await getMarketplaceLocale()
   const t = getDictionary(locale)
-  const categories = await listMarketplaceCategories()
+  const [categories, searchRes] = await Promise.all([
+    listMarketplaceCategories(),
+    searchMarketplaceProducts({ limit: 25, locale }).catch(() => ({
+      products: [],
+    })),
+  ])
+
+  const imageByCategory = new Map<string, string>()
+  for (const prod of searchRes.products) {
+    if (!imageByCategory.has(prod.categorySlug) && prod.images[0]) {
+      imageByCategory.set(prod.categorySlug, prod.images[0])
+    }
+  }
 
   const fallbackSlugs: MarketplaceCategoryKey[] = [
     "electronics",
@@ -65,30 +72,36 @@ export default async function CategoriesIndexPage() {
         {items.map((cat) => {
           const title = locale === "ru" ? cat.nameRu : cat.nameUz
           const desc = locale === "ru" ? cat.descriptionRu : cat.descriptionUz
-          const image = CATEGORY_VISUALS[cat.slug] ?? CATEGORY_VISUALS.electronics
+          const liveImage = imageByCategory.get(cat.slug)
           return (
             <LocalizedClientLink
               key={cat.slug}
               href={`/store?category=${cat.slug}`}
               className="group rounded-2xl border border-slate-200 bg-white overflow-hidden hover:border-indigo-300 hover:shadow-lg transition-all flex flex-col"
             >
-              <div className="relative h-52 w-full bg-[#F5F6FA]">
-                <Image
-                  src={image}
-                  alt={title}
-                  fill
-                  sizes="(max-width: 640px) 100vw, 33vw"
-                  className="object-cover group-hover:scale-105 transition-transform duration-300"
-                />
+              <div className="relative h-52 w-full bg-gradient-to-br from-indigo-50 via-white to-violet-50 flex items-center justify-center">
+                {liveImage ? (
+                  <Image
+                    src={liveImage}
+                    alt={title}
+                    fill
+                    sizes="(max-width: 640px) 100vw, 33vw"
+                    className="object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                ) : (
+                  <span className="text-2xl font-bold tracking-wide text-indigo-700/70">
+                    {cat.nameZh || title}
+                  </span>
+                )}
               </div>
               <div className="p-5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-lg font-bold text-slate-900 group-hover:text-indigo-700">
                     {title}
                   </h2>
-                  {cat.productCount > 0 && (
-                    <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
-                      {cat.productCount}
+                  {cat.nameZh && (
+                    <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
+                      {cat.nameZh}
                     </span>
                   )}
                 </div>

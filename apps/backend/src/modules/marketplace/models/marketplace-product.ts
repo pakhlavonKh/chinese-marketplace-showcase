@@ -32,8 +32,8 @@ const MarketplaceProduct = model.define("marketplace_product", {
     .enum(["pending", "translated", "manual", "failed"])
     .default("pending"),
   translation_provider: model.text().nullable(),
-  provider_name: model.text().default("mock"),
-  is_demo: model.boolean().default(true),
+  provider_name: model.text().default("otapi"),
+  is_demo: model.boolean().default(false),
   last_synced_at: model.dateTime().nullable(),
 })
 

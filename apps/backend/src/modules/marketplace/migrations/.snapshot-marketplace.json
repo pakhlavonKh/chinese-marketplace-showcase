@@ -49,10 +49,9 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": "'mock'",
+          "default": "'otapi'",
           "comment": null,
           "enumItems": [
-            "mock",
             "otapi",
             "tmapi"
           ],
@@ -689,7 +688,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": "'mock'",
+          "default": "'otapi'",
           "comment": null,
           "enumItems": [],
           "mappedType": "text"
@@ -705,7 +704,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": "true",
+          "default": "false",
           "comment": null,
           "enumItems": [],
           "mappedType": "boolean"

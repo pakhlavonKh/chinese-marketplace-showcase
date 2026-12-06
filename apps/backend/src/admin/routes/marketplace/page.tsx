@@ -19,7 +19,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 
-type ProviderName = "mock" | "otapi" | "tmapi"
+type ProviderName = "otapi" | "tmapi"
 
 type MarketplaceConfig = {
   id: string
@@ -219,7 +219,7 @@ const MarketplacePage = () => {
         {
           method: "POST",
           body: JSON.stringify({
-            provider: formConfig.active_provider ?? "mock",
+            provider: formConfig.active_provider ?? "otapi",
             limit: 50,
           }),
         }
@@ -317,17 +317,13 @@ const MarketplacePage = () => {
               China → Uzbekistan Cross-Border Marketplace
             </Heading>
             <Text size="small" className="text-ui-fg-subtle">
-              Manage external Chinese aggregator adapters (Mock, OTAPI, TMAPI),
+              Manage live Chinese marketplace API adapters (OTAPI, TMAPI),
               pricing formulas, and Uzbek/Russian translations.
             </Text>
           </div>
           <div className="flex items-center gap-2">
-            <Badge
-              color={
-                overview?.activeProvider === "mock" ? "purple" : "blue"
-              }
-            >
-              Active: {overview?.activeProvider?.toUpperCase() ?? "MOCK"}
+            <Badge color="blue">
+              Active: {overview?.activeProvider?.toUpperCase() ?? "OTAPI"}
             </Badge>
             <Badge color={overview?.openaiConfigured ? "green" : "orange"}>
               OpenAI:{" "}
@@ -343,13 +339,12 @@ const MarketplacePage = () => {
           <div>
             <Heading level="h2">API Provider Configuration</Heading>
             <Text size="small" className="text-ui-fg-subtle">
-              Switch between Mock Demo Provider, OTAPI (apidoc.otapi.net), and
-              TMAPI (tmapi.top).
+              Switch between OTAPI (apidoc.otapi.net) and TMAPI (tmapi.top).
             </Text>
           </div>
           <div className="flex items-center gap-2">
             <Select
-              value={formConfig.active_provider ?? "mock"}
+              value={formConfig.active_provider ?? "otapi"}
               onValueChange={(val) =>
                 setFormConfig((prev) => ({
                   ...prev,
@@ -361,7 +356,6 @@ const MarketplacePage = () => {
                 <Select.Value placeholder="Select provider" />
               </Select.Trigger>
               <Select.Content>
-                <Select.Item value="mock">mock (Demo Data)</Select.Item>
                 <Select.Item value="otapi">otapi (OpenTrade)</Select.Item>
                 <Select.Item value="tmapi">tmapi (TMAPI)</Select.Item>
               </Select.Content>
@@ -371,7 +365,7 @@ const MarketplacePage = () => {
               isLoading={testProviderMutation.isPending}
               onClick={() =>
                 testProviderMutation.mutate(
-                  formConfig.active_provider ?? "mock"
+                  formConfig.active_provider ?? "otapi"
                 )
               }
             >
@@ -386,7 +380,7 @@ const MarketplacePage = () => {
           </div>
         </div>
 
-        <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
           {(overview?.providers ?? []).map((p) => (
             <div
               key={p.provider}

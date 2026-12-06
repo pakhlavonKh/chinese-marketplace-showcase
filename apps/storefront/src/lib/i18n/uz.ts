@@ -10,7 +10,7 @@ export const uzDictionary: Dictionary = {
     tagline: "Xitoy → O'zbekiston transchegaraviy marketpleysi",
     routeBadge: "CN → UZ",
     demoBanner:
-      "Namoyish rejimi: Katalog mahsulotlari sinov namunasi sifatida ko'rsatilmoqda; jonli API ulanishi sozlamalarga bog'liq.",
+      "Xitoy → O'zbekiston jonli API katalogi; yetkazish va bojxona hisob-kitoblari taxminiydir.",
   },
   nav: {
     home: "Bosh sahifa",
@@ -311,7 +311,7 @@ export const uzDictionary: Dictionary = {
     contactLink: "Aloqa",
     searchLink: "Qidiruv",
     demoFootnote:
-      "Demo ko'rinish: Namunaviy mahsulotlar va taxminiy tariflar ko'rsatilgan.",
+      "Xitoy platformalaridan olingan jonli mahsulotlar va taxminiy yetkazish tariflari.",
     copyright: "SilkBridge.uz. Barcha huquqlar himoyalangan.",
   },
   categories: {

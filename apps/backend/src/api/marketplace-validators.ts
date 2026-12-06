@@ -15,7 +15,7 @@ export const MarketplaceSearchQuerySchema = z.object({
 })
 
 export const AdminUpdateMarketplaceConfigSchema = z.object({
-  active_provider: z.enum(["mock", "otapi", "tmapi"]).optional(),
+  active_provider: z.enum(["otapi", "tmapi"]).optional(),
   cny_to_uzs_rate: z.number().positive().optional(),
   china_domestic_shipping_cny: z.number().min(0).optional(),
   service_fee_percent: z.number().min(0).max(100).optional(),
@@ -28,11 +28,11 @@ export const AdminUpdateMarketplaceConfigSchema = z.object({
 })
 
 export const AdminTestProviderSchema = z.object({
-  provider: z.enum(["mock", "otapi", "tmapi"]).optional(),
+  provider: z.enum(["otapi", "tmapi"]).optional(),
 })
 
 export const AdminSyncProductsSchema = z.object({
-  provider: z.enum(["mock", "otapi", "tmapi"]).optional(),
+  provider: z.enum(["otapi", "tmapi"]).optional(),
   limit: z.number().int().min(1).max(100).optional(),
 })
 

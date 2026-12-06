@@ -100,7 +100,7 @@ export interface MarketplaceProduct {
   originalUrl: string
   translationStatus: MarketplaceTranslationStatus
   translationProvider: string | null
-  providerName: "mock" | "otapi" | "tmapi"
+  providerName: "otapi" | "tmapi"
   isDemo: boolean
   lastSyncedAt: string
 }
@@ -121,7 +121,7 @@ export interface MarketplaceSearchResponse {
   total: number
   limit: number
   offset: number
-  provider: "mock" | "otapi" | "tmapi"
+  provider: "otapi" | "tmapi"
   isDemo: boolean
   disclaimer: string
 }
